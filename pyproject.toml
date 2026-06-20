@@ -1,0 +1,13 @@
+[project]
+name = "grok-cli-mcp"
+version = "1.0.0"
+description = "MCP server for official Grok CLI (OAuth, no API key)"
+readme = "README.md"
+requires-python = ">=3.8"
+dependencies = []
+
+[project.scripts]
+grok-cli-mcp = "grok_cli_mcp.server:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
