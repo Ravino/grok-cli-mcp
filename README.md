@@ -115,19 +115,25 @@ claude mcp list        # grok: grok-cli-mcp - ✔ Connected
 ```json
 {
   "prompt": "Напиши hello world на Python с комментариями",
-  "model": "grok-composer-2.5-fast",
-  "effort": "high",
-  "no_plan": true
+  "no_plan": true,
+  "output_format": "json"
 }
 ```
 
+> ⚠️ **Совместимость моделей.** Дефолтная модель `grok-composer-2.5-fast` **не
+> поддерживает** `effort` / `reasoning_effort` — запрос с ними вернёт ошибку
+> API 400. Используй их только с reasoning-моделями (`grok-build` и т.п.).
+
 ---
 
-## Отладка
+## Отладка и тесты
 
 ```bash
-# Тесты
-./test_mcp.py
+# Офлайн-тесты (юнит + протокол, без сети и без логина в grok)
+python3 -m unittest test_mcp
+
+# + живой smoke (реально дёргает grok CLI, нужен grok login)
+GROK_LIVE=1 python3 -m unittest test_mcp
 
 # Ручной запуск сервера (общается по stdio, JSON-RPC)
 grok-cli-mcp
