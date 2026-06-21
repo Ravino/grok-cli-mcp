@@ -81,17 +81,44 @@ def build_grok_command(prompt, **kwargs):
 
     return cmd
 
-def grok_headless(prompt, **kwargs):
-    timeout = kwargs.pop("timeout", None) or 600
-    cmd = build_grok_command(prompt, **kwargs)
+def _strip_ansi(text):
+    return re.sub(r'\x1b\[[0-9;]*m', '', text)
+
+def run_grok(cmd, timeout):
+    """Run a grok subprocess. Returns (text, is_error).
+
+    is_error is True when the binary is missing, the call times out, or grok
+    exits with a non-zero status — so callers can flag the MCP result.
+    """
     logger.info(f"Run (timeout={timeout}s): {' '.join(cmd)}")
     try:
         r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, env=os.environ.copy())
-        out = r.stdout.strip() or r.stderr.strip()
-        return re.sub(r'\x1b\[[0-9;]*m', '', out) or "No response"
+    except FileNotFoundError:
+        return ("Error: `grok` CLI not found on PATH. Install it and run `grok login`.", True)
+    except subprocess.TimeoutExpired:
+        return (f"Error: grok timed out after {timeout}s.", True)
     except Exception as e:
         logger.error(e)
-        return f"Error: {e}"
+        return (f"Error: {e}", True)
+
+    out = _strip_ansi(r.stdout.strip() or r.stderr.strip())
+    if r.returncode != 0:
+        detail = out or f"grok exited with code {r.returncode}"
+        logger.error(f"grok exited {r.returncode}: {detail[:200]}")
+        return (detail, True)
+    return (out, False)
+
+def grok_headless(prompt, **kwargs):
+    timeout = kwargs.pop("timeout", None) or 600
+    cmd = build_grok_command(prompt, **kwargs)
+    return run_grok(cmd, timeout)
+
+def tool_response(msg_id, text, is_error=False):
+    """Build a tools/call JSON-RPC response, marking failures with isError."""
+    result = {"content": [{"type": "text", "text": text}]}
+    if is_error:
+        result["isError"] = True
+    return {"jsonrpc": "2.0", "id": msg_id, "result": result}
 
 def main():
     # Support --log-file
@@ -248,34 +275,22 @@ def main():
                     prompt = args.pop("prompt", "")
                     if name == "grok_continue":
                         args["continue_session"] = True
-                    text = grok_headless(prompt, **args)
-                    print(json.dumps({
-                        "jsonrpc": "2.0",
-                        "id": msg.get("id"),
-                        "result": {"content": [{"type": "text", "text": text}]}
-                    }))
+                    text, is_error = grok_headless(prompt, **args)
+                    print(json.dumps(tool_response(
+                        msg.get("id"), text or "No response", is_error)))
                 elif name == "grok_models":
-                    r = subprocess.run(["grok", "models"], capture_output=True, text=True,
-                                       timeout=30, env=os.environ.copy())
-                    print(json.dumps({
-                        "jsonrpc": "2.0",
-                        "id": msg.get("id"),
-                        "result": {"content": [{"type": "text", "text": r.stdout.strip() or r.stderr.strip()}]}
-                    }))
+                    text, is_error = run_grok(["grok", "models"], 30)
+                    print(json.dumps(tool_response(
+                        msg.get("id"), text or "No models", is_error)))
                 elif name == "grok_sessions":
                     query = args.get("query")
                     cmd = ["grok", "sessions"]
                     cmd += ["search", str(query)] if query else ["list"]
                     if args.get("limit") is not None:
                         cmd += ["-n", str(args["limit"])]
-                    r = subprocess.run(cmd, capture_output=True, text=True,
-                                       timeout=30, env=os.environ.copy())
-                    out = re.sub(r'\x1b\[[0-9;]*m', '', r.stdout.strip() or r.stderr.strip())
-                    print(json.dumps({
-                        "jsonrpc": "2.0",
-                        "id": msg.get("id"),
-                        "result": {"content": [{"type": "text", "text": out or "No sessions"}]}
-                    }))
+                    text, is_error = run_grok(cmd, 30)
+                    print(json.dumps(tool_response(
+                        msg.get("id"), text or "No sessions", is_error)))
                 else:
                     print(json.dumps({
                         "jsonrpc": "2.0",

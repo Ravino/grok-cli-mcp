@@ -19,7 +19,7 @@ import subprocess
 import sys
 import unittest
 
-from grok_cli_mcp.server import build_grok_command
+from grok_cli_mcp.server import build_grok_command, run_grok, tool_response
 
 
 def _value_after(cmd, flag):
@@ -125,6 +125,27 @@ class TestBuildCommand(unittest.TestCase):
         self.assertNotIn("--deny", cmd)
 
 
+class TestErrorHandling(unittest.TestCase):
+    def test_tool_response_ok_has_no_iserror(self):
+        r = tool_response(1, "hi")
+        self.assertNotIn("isError", r["result"])
+        self.assertEqual(r["result"]["content"][0]["text"], "hi")
+
+    def test_tool_response_flags_error(self):
+        r = tool_response(1, "boom", is_error=True)
+        self.assertTrue(r["result"]["isError"])
+
+    def test_run_grok_missing_binary_is_error(self):
+        text, is_error = run_grok(["grok-no-such-binary-zzz"], 5)
+        self.assertTrue(is_error)
+        self.assertIn("not found", text)
+
+    def test_run_grok_nonzero_exit_is_error(self):
+        # `grok` exists but an unknown subcommand exits non-zero
+        text, is_error = run_grok(["grok", "definitely-not-a-subcommand"], 15)
+        self.assertTrue(is_error)
+
+
 class TestProtocol(unittest.TestCase):
     EXPECTED_TOOLS = {"grok_query", "grok_continue", "grok_models", "grok_sessions"}
 
@@ -179,12 +200,15 @@ class TestProtocol(unittest.TestCase):
 @unittest.skipUnless(os.environ.get("GROK_LIVE") == "1",
                      "live grok smoke disabled (set GROK_LIVE=1 to enable)")
 class TestLive(unittest.TestCase):
-    def _call(self, tool, args, timeout=120):
+    def _result(self, tool, args, timeout=120):
         resp = run_server([{
             "jsonrpc": "2.0", "id": 1, "method": "tools/call",
             "params": {"name": tool, "arguments": args},
         }], timeout=timeout)
-        return resp[0]["result"]["content"][0]["text"]
+        return resp[0]["result"]
+
+    def _call(self, tool, args, timeout=120):
+        return self._result(tool, args, timeout)["content"][0]["text"]
 
     def test_models(self):
         self.assertIn("model", self._call("grok_models", {}, timeout=30).lower())
@@ -195,6 +219,16 @@ class TestLive(unittest.TestCase):
         out = self._call("grok_continue", {"prompt": "What number? Digits only.",
                                            "no_plan": True})
         self.assertIn("42", out)
+
+    def test_success_not_flagged(self):
+        result = self._result("grok_query", {"prompt": "Reply: ok", "no_plan": True})
+        self.assertNotIn("isError", result)
+
+    def test_grok_failure_is_flagged(self):
+        # effort is rejected by the default model -> grok exits non-zero
+        result = self._result("grok_query",
+                              {"prompt": "Reply: ok", "effort": "high", "no_plan": True})
+        self.assertTrue(result.get("isError"))
 
 
 if __name__ == "__main__":
