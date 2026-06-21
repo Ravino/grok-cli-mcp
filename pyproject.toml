@@ -1,13 +1,42 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
 [project]
 name = "grok-cli-mcp"
 version = "1.0.0"
-description = "MCP server for official Grok CLI (OAuth, no API key)"
+description = "MCP server for the official Grok CLI (OAuth, no API key)"
 readme = "README.md"
 requires-python = ">=3.8"
+license = { text = "MIT" }
+authors = [{ name = "Evgenii Nekrasov", email = "evgeniy@nekrasov.pw" }]
+keywords = ["mcp", "grok", "xai", "llm", "cli", "claude", "ai", "agent"]
 dependencies = []
+
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Topic :: Software Development :: Libraries",
+    "Topic :: Utilities",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.8",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Operating System :: OS Independent",
+    "Environment :: Console",
+]
+
+[project.urls]
+Homepage = "https://github.com/Ravino/grok-cli-mcp"
+Repository = "https://github.com/Ravino/grok-cli-mcp"
+Issues = "https://github.com/Ravino/grok-cli-mcp/issues"
 
 [project.scripts]
 grok-cli-mcp = "grok_cli_mcp.server:main"
 
 [tool.setuptools.packages.find]
 where = ["."]
+include = ["grok_cli_mcp*"]

@@ -143,3 +143,9 @@ grok-cli-mcp
 # With logging
 grok-cli-mcp --log-file ~/grok-mcp.log
 ```
+
+---
+
+## License
+
+[MIT](LICENSE) © Evgenii Nekrasov
