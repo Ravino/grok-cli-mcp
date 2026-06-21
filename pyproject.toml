@@ -3,7 +3,7 @@ requires = ["setuptools>=61"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "grok-cli-mcp"
+name = "grok-cli-mcp-server"
 version = "1.0.0"
 description = "MCP server for the official Grok CLI (OAuth, no API key)"
 readme = "README.md"

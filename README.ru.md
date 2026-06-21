@@ -20,11 +20,18 @@
 ## Установка
 
 ```bash
+pipx install grok-cli-mcp-server
+```
+
+Или из исходников:
+
+```bash
 cd ~/grok-cli-mcp
 pipx install -e . --force
 ```
 
-После установки в `PATH` появится бинарь `grok-cli-mcp`.
+После установки в `PATH` появится бинарь `grok-cli-mcp`. (Пакет на PyPI
+называется `grok-cli-mcp-server`, а команда остаётся `grok-cli-mcp`.)
 
 ---
 
